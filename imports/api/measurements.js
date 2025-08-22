@@ -1,114 +1,43 @@
 import { Meteor } from "meteor/meteor";
 import { Mongo } from "meteor/mongo";
-import { check } from "meteor/check";
-import { endOfDay } from "date-fns";
+import { check, Match } from "meteor/check";
 
-export const MeasurementsCollection = new Mongo.Collection("measurements");
+export const Measurements = new Mongo.Collection("measurements");
 
 if (Meteor.isServer) {
   Meteor.publish("measurements", function () {
-    if (!this.userId) {
-      return this.ready();
-    }
-
-    return MeasurementsCollection.find(
-      { userId: this.userId },
-      {
-        sort: { date: -1 },
-        limit: 5,
-      },
-    );
+    if (!this.userId) return this.ready();
+    return Measurements.find({ userId: this.userId }, { sort: { date: -1 } });
   });
 
   Meteor.methods({
-    async "measurements.report"(dateFrom, dateTo) {
-      if (!this.userId) {
-        throw new Meteor.Error("not-authorized");
-      }
-
-      check(dateFrom, String);
-      check(dateTo, String);
-
-      const fromDate = new Date(dateFrom);
-      const toDate = endOfDay(new Date(dateTo));
-
-      if (isNaN(fromDate.getTime()) || isNaN(toDate.getTime())) {
-        throw new Meteor.Error("invalid-date", "Invalid date range provided.");
-      }
-
-      const measurements = await MeasurementsCollection.find({
-        userId: this.userId,
-        date: {
-          $gte: fromDate,
-          $lte: toDate,
-        },
-      }).fetchAsync();
-
-      return measurements;
-    },
-    async "measurements.insert"(measurement) {
-      if (!this.userId) {
-        throw new Meteor.Error("not-authorized");
-      }
-
-      check(measurement, {
+    async "measurements.add"(data) {
+      check(data, {
+        day: Match.Maybe(String),
         weight: Number,
-        bodyFat: Number,
         height: Number,
-        day: String,
+        bodyFat: Match.Maybe(Number),
       });
+      if (!this.userId) throw new Meteor.Error("Not authorized");
 
-      const { weight, bodyFat, height, day } = measurement;
-
-      const existingMeasurement = await MeasurementsCollection.findOneAsync({
-        day,
+      return Measurements.insertAsync({
+        ...data,
         userId: this.userId,
+        date: new Date(),
       });
-      if (existingMeasurement) {
-        existingMeasurement.weight = weight;
-        existingMeasurement.bodyFat = bodyFat;
-        existingMeasurement.height = height;
-        existingMeasurement.day = day;
-        existingMeasurement.date = new Date(day);
-
-        await MeasurementsCollection.updateAsync(
-          existingMeasurement._id,
-          existingMeasurement,
-        );
-        return existingMeasurement._id;
-      }
-
-      const newMeasurement = {
-        weight,
-        bodyFat,
-        height,
-        day,
-        date: new Date(day),
-        userId: this.userId,
-      };
-
-      const measurementId =
-        await MeasurementsCollection.insertAsync(newMeasurement);
-      return measurementId;
     },
 
-    async "measurements.remove"(measurementId) {
-      if (!this.userId) {
-        throw new Meteor.Error("not-authorized");
-      }
-
+    async "measurements.delete"(measurementId) {
       check(measurementId, String);
+      if (!this.userId) throw new Meteor.Error("Not authorized");
 
-      const measurement = await MeasurementsCollection.findOneAsync({
+      const m = await Measurements.findOneAsync({
         _id: measurementId,
         userId: this.userId,
       });
+      if (!m) throw new Meteor.Error("Not found");
 
-      if (!measurement) {
-        throw new Meteor.Error("measurement-not-found");
-      }
-
-      await MeasurementsCollection.removeAsync(measurementId);
+      return Measurements.removeAsync(measurementId);
     },
   });
 }

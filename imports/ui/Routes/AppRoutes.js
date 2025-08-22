@@ -4,11 +4,11 @@ import PublicRoute from "./PublicRoute";
 import Layout from "../Layouts/Layout";
 import Login from "../Auth/Login";
 import Register from "../Auth/Register";
-import FitnessWorkoutList from "../Workouts/Workouts";
 import FloatingBottomNav from "../Layouts/BottomNav";
 import ProfilePage from "../Profile/Profile";
-import StatisticsPage from "../Reports/Reports";
 import PageTransition from "../Layouts/PageTransition";
+import WorkoutApp from "../Workouts/Workouts";
+import ReportPage from "../Reports/Reports";
 
 export default [
   {
@@ -27,7 +27,7 @@ export default [
             path: "/",
             element: (
               <PageTransition>
-                <FitnessWorkoutList />
+                <WorkoutApp />
               </PageTransition>
             ),
           },
@@ -35,7 +35,7 @@ export default [
             path: "/reports",
             element: (
               <PageTransition>
-                <StatisticsPage />
+                <ReportPage />
               </PageTransition>
             ),
           },

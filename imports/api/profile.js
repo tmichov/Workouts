@@ -1,29 +1,31 @@
 import { Meteor } from "meteor/meteor";
+import { check } from "meteor/check";
+import { Match } from "meteor/check";
 
 if (Meteor.isServer) {
   Meteor.methods({
     async "profile.update"(field, value) {
-      if (!this.userId) {
-        throw new Meteor.Error(
-          "not-authorized",
-          "You must be logged in to update your profile.",
-        );
+      check(field, String);
+      check(value, Match.OneOf(String, Number, null));
+
+      if (!this.userId) throw new Meteor.Error("Not authorized");
+
+      const allowedFields = ["name", "birthday", "gender"];
+      if (!allowedFields.includes(field)) {
+        throw new Meteor.Error("Invalid field");
       }
 
-      if (!field) {
-        throw new Meteor.Error("invalid-arguments", "Field must be provided.");
-      }
+      await Meteor.users.updateAsync(this.userId, {
+        $set: {
+          [`profile.${field}`]: value,
+        },
+      });
+    },
 
-      const update = {};
-
-      update[`profile.${field}`] = value;
-
-      const result = await Meteor.users.updateAsync(
-        { _id: this.userId },
-        { $set: update },
-      );
-
-      return result;
+    async "profile.deleteAccount"() {
+      if (!this.userId) throw new Meteor.Error("Not authorized");
+      // Clean up user data if needed
+      Meteor.users.removeAsync(this.userId);
     },
   });
 }

@@ -12,20 +12,24 @@ import {
   Users,
 } from "lucide-react";
 import AddMeasurementModal from "./AddMeasurementModal";
-import useMeasurements from "../helpers/useMeasurements";
 import { useTracker } from "meteor/react-meteor-data";
 import { Meteor } from "meteor/meteor";
 import { differenceInYears, format } from "date-fns";
 import DatePicker from "react-datepicker";
 
 import "react-datepicker/dist/react-datepicker.css";
+import { Measurements } from "../../api/measurements";
 
 const ProfilePage = () => {
-  const user = useTracker(() => {
-    return Meteor.user();
-  });
+  const { user, measurements } = useTracker(() => {
+    Meteor.subscribe("measurements");
 
-  const { loading, measurements, addMeasurement } = useMeasurements();
+    return {
+      user: Meteor.user(),
+      measurements: Measurements.find({}, { sort: { date: -1 } }).fetch(),
+    };
+  }, []);
+
   const [editingField, setEditingField] = useState(null);
   const [showMeasurementModal, setShowMeasurementModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -39,7 +43,19 @@ const ProfilePage = () => {
     setEditingField(null);
   };
 
-  const latestMeasurement = measurements[0];
+  const addMeasurement = (data) => {
+    Meteor.call("measurements.add", data, (err) => {
+      if (err) console.error("Error adding measurement", err);
+    });
+  };
+
+  const handleDeleteMeasurement = (id) => {
+    Meteor.call("measurements.delete", id, (err) => {
+      if (err) console.error("Error deleting measurement", err);
+    });
+  };
+
+  const latestMeasurement = measurements[0] || null;
 
   return (
     <div className="min-h-screen bg-purple-50">
@@ -64,7 +80,7 @@ const ProfilePage = () => {
           </div>
 
           <h1 className="text-2xl font-bold text-gray-800 text-center mb-2">
-            {user.profile.name}
+            {user?.profile?.name}
           </h1>
 
           {/* Stats - following same pattern */}
@@ -160,27 +176,31 @@ const ProfilePage = () => {
                   <div className="flex-1">
                     <label className="text-sm text-gray-500">Birthday</label>
                     {editingField === "birthday" ? (
-                      <DatePicker
-                        selected={
-                          user.profile.birthday
-                            ? new Date(user.profile.birthday)
-                            : null
-                        }
-                        onChange={(date) =>
-                          handleSaveField(
-                            "birthday",
-                            date ? date.toISOString().split("T")[0] : null,
-                          )
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key === "Escape") setEditingField(null);
-                        }}
-                        onBlur={() => setEditingField(null)}
-                        dateFormat="dd-MM-yyyy"
-                        className="w-full border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                        autoFocus
-                        placeholderText="Select a date"
-                      />
+                      <>
+                        <DatePicker
+                          selected={
+                            user.profile.birthday
+                              ? new Date(user.profile.birthday)
+                              : null
+                          }
+                          onChange={(date) =>
+                            handleSaveField(
+                              "birthday",
+                              date ? date.toISOString().split("T")[0] : null,
+                            )
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") setEditingField(null);
+                          }}
+                          showYearDropdown
+                          showMonthDropdown
+                          onBlur={() => setEditingField(null)}
+                          dateFormat="dd-MM-yyyy"
+                          className="w-full border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                          autoFocus
+                          placeholderText="Select a date"
+                        />
+                      </>
                     ) : (
                       <p className="text-gray-800 font-medium">
                         {user.profile.birthday
@@ -330,7 +350,7 @@ const ProfilePage = () => {
                         <td className="px-4 py-3 text-sm">
                           <button
                             onClick={() =>
-                              handleDeleteMeasurement(measurement.id)
+                              handleDeleteMeasurement(measurement._id)
                             }
                             className="text-red-600 hover:text-red-800 transition-colors"
                           >

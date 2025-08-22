@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Meteor } from "meteor/meteor";
-import { MeasurementsCollection } from "../../api/measurements";
 import { useTracker, useSubscribe } from "meteor/react-meteor-data";
 
 const useMeasurements = (ref) => {
