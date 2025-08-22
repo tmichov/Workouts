@@ -1,0 +1,24 @@
+FROM node:20.10.0-slim
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    python3 \
+    make \
+    g++ \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Meteor
+RUN curl https://install.meteor.com/ | sh
+
+# Create meteor user
+RUN groupadd --gid 1001 nodejs && \
+    useradd --uid 1001 --gid nodejs --shell /bin/bash --create-home meteor
+
+USER meteor
+
+# Keep Meteor available in PATH for any derived images
+ENV PATH=/home/meteor/.meteor:$PATH
+
+# This image doesn't run anything — it's just a base
+
